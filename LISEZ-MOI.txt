@@ -1,0 +1,37 @@
+MES RENDEZ-VOUS - application installable sur téléphone
+=======================================================
+
+Contenu du dossier
+- index.html : l'application
+- manifest.webmanifest, sw.js, icon-*.png : ce qui permet de l'installer et de l'ouvrir sans connexion
+
+Important : vos rendez-vous sont gardés sur le téléphone, dans le navigateur.
+Ils ne passent pas d'un appareil à l'autre. Effacer les données du site les efface.
+
+Mettre l'application en ligne (gratuit, avec GitHub Pages)
+1. Créez un compte sur github.com si vous n'en avez pas.
+2. Créez un nouveau dépôt public, par exemple "rendez-vous".
+3. Envoyez-y tous les fichiers de ce dossier (bouton "Add file" puis "Upload files").
+4. Dans le dépôt : Settings, puis Pages. Sous "Branch", choisissez "main" et "/ (root)", puis Save.
+5. Après une minute environ, l'adresse apparaît en haut de la page Pages
+   (de la forme https://votre-nom.github.io/rendez-vous/).
+
+Installer sur le téléphone (Android)
+1. Ouvrez cette adresse dans Chrome.
+2. Menu de Chrome (trois points), puis "Installer l'application" ou "Ajouter à l'écran d'accueil".
+3. L'icône apparaît avec vos autres applications.
+
+Sur iPhone : ouvrez l'adresse dans Safari, puis Partager, puis "Sur l'écran d'accueil".
+
+Rappels
+Le bouton "Ajouter au calendrier" d'un rendez-vous crée un fichier .ics.
+Ouvrez-le : votre calendrier ajoute le rendez-vous et vous rappelle à l'heure choisie,
+même quand l'application est fermée.
+
+Sonnerie
+Dans l'application, touchez "Activer la sonnerie" puis "Tester le son".
+La sonnerie retentit au moment du rappel choisi pour chaque rendez-vous, avec les boutons
+"Arrêter" et "Rappeler dans 5 minutes".
+Elle ne sonne que si l'application reste ouverte et l'écran allumé : un navigateur ne peut pas
+faire sonner une page fermée. Pour être alerté même téléphone verrouillé, utilisez aussi
+"Ajouter au calendrier" : l'alarme du calendrier du téléphone sonnera.

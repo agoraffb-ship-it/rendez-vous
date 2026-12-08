@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2457D6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Mes Rendez-vous</title>
+<style>
+/* Concept : une colonne unique, pensée pour le téléphone. En haut, le prochain rendez-vous en grand ; dessous, la liste classée par jour avec des pastilles de date. */
+:root {
+  --bg: #F2F4F7;
+  --surface: #FFFFFF;
+  --ink: #16202E;
+  --muted: #5B6778;
+  --line: #D9DEE6;
+  --accent: #2457D6;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #E4ECFB;
+  --warn: #9A4A06;
+  --warn-soft: #FDF0DC;
+  --late: #B3261E;
+  --late-soft: #FBE7E5;
+  --font-display: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0E131B; --surface: #161D28; --ink: #E8EDF4; --muted: #98A3B4; --line: #283140;
+    --accent: #7FA2FF; --accent-ink: #0E131B; --accent-soft: #1B2640;
+    --warn: #F2B35C; --warn-soft: #2E2414; --late: #FF8A80; --late-soft: #33191A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0E131B; --surface: #161D28; --ink: #E8EDF4; --muted: #98A3B4; --line: #283140;
+  --accent: #7FA2FF; --accent-ink: #0E131B; --accent-soft: #1B2640;
+  --warn: #F2B35C; --warn-soft: #2E2414; --late: #FF8A80; --late-soft: #33191A;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-block: 24px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+h1 { font-size: 1.9rem; line-height: 1.15; letter-spacing: -0.01em; }
+h2 { font-size: 1.1rem; }
+.sub { color: var(--muted); margin: 4px 0 0; }
+.status { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Prochain rendez-vous */
+.next { background: var(--accent); color: var(--accent-ink); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+.next .kicker { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; font-weight: 600; }
+.next .when { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.next .what { font-size: 1.05rem; font-weight: 500; }
+.next .where { opacity: 0.9; font-size: 0.9rem; }
+.next.empty { background: var(--surface); color: var(--ink); border: 1px dashed var(--line); }
+.next.empty .kicker { color: var(--muted); }
+.next.empty .when { font-size: 1.3rem; }
+
+/* Formulaire */
+form { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+input, select, textarea { width: 100%; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+textarea { resize: vertical; min-height: 64px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; min-height: 40px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; padding-inline: 20px; }
+.btn.primary:hover { filter: brightness(1.08); }
+.err { color: var(--late); font-size: 0.85rem; margin: 0; min-height: 1.2em; }
+
+/* Liste */
+.group { display: flex; flex-direction: column; gap: 10px; }
+.group-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); font-weight: 600; margin: 0; }
+.group.late .group-title { color: var(--late); }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; }
+.item.late { border-color: var(--late); }
+.item.done .info { opacity: 0.55; }
+.item.done h3 { text-decoration: line-through; }
+.date { width: 56px; height: 60px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--font-display); }
+.date .d { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.date .m { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-top: 3px; }
+.item.late .date { background: var(--late-soft); color: var(--late); }
+.info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.info h3 { font-size: 1.02rem; overflow-wrap: anywhere; }
+.meta { color: var(--muted); font-size: 0.88rem; overflow-wrap: anywhere; }
+.note { font-size: 0.88rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+.badge { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); margin-left: 6px; vertical-align: middle; }
+.badge.late { background: var(--late-soft); color: var(--late); }
+.tools { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tools .btn { font-size: 0.85rem; padding: 6px 12px; min-height: 36px; }
+.tools .btn.danger { color: var(--late); }
+.tools .btn.danger.confirm { background: var(--late); color: var(--surface); border-color: var(--late); }
+details.done-box summary { cursor: pointer; font-weight: 600; color: var(--muted); padding: 6px 0; }
+details.done-box .group { margin-top: 10px; }
+.empty-state { text-align: center; color: var(--muted); padding: 28px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.empty-state strong { display: block; color: var(--ink); font-family: var(--font-display); font-size: 1.05rem; margin-bottom: 4px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 0.9rem; max-width: calc(100% - 32px); z-index: 20; }
+/* Sonnerie */
+.sound { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.sound .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.sound p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.chk { display: flex; gap: 10px; align-items: center; font-size: 0.95rem; font-weight: 500; color: var(--ink); }
+.chk input { width: 20px; min-height: 20px; height: 20px; padding: 0; flex: none; accent-color: var(--accent); }
+.alarm { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(4px); }
+.alarm[hidden] { display: none; }
+.alarm .card { width: 100%; max-width: 420px; background: var(--accent); color: var(--accent-ink); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.alarm .kicker { font-size: 0.75rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; opacity: 0.9; }
+.alarm .big { font-family: var(--font-display); font-size: 1.7rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.alarm .when { font-size: 1.1rem; font-weight: 500; }
+.alarm .where { opacity: 0.9; font-size: 0.9rem; overflow-wrap: anywhere; }
+.alarm .btns { display: grid; gap: 10px; margin-top: 12px; }
+.alarm .btns .btn { background: var(--accent-ink); color: var(--accent); border-color: var(--accent-ink); font-weight: 600; }
+.alarm .btns .btn.ghost { background: transparent; color: var(--accent-ink); border-color: var(--accent-ink); }
+@keyframes ringpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+.alarm .big { animation: ringpulse 1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (max-width: 420px) { h1 { font-size: 1.6rem; } .next .when { font-size: 1.7rem; } }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header>
+    <h1>Mes rendez-vous</h1>
+    <p class="sub" id="today"></p>
+    <p class="status" id="status" role="status">Chargement…</p>
+    <div class="sound">
+      <div class="row">
+        <button type="button" class="btn" id="soundBtn" aria-pressed="false">Activer la sonnerie</button>
+        <button type="button" class="btn" id="testBtn">Tester le son</button>
+      </div>
+      <p id="soundInfo"></p>
+    </div>
+  </header>
+
+  <section id="next" class="next empty" aria-live="polite"></section>
+
+  <form id="rdvForm" novalidate>
+    <h2 id="formTitle">Nouveau rendez-vous</h2>
+    <div class="field">
+      <label for="f-title">Quoi ?</label>
+      <input id="f-title" type="text" maxlength="120" placeholder="Ex. Dentiste, réunion d'équipe, anniversaire de Sara" autocomplete="off">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="f-date">Date</label>
+        <input id="f-date" type="date">
+      </div>
+      <div class="field">
+        <label for="f-time">Heure</label>
+        <input id="f-time" type="time" value="09:00">
+      </div>
+    </div>
+    <div class="field">
+      <label for="f-place">Lieu (facultatif)</label>
+      <input id="f-place" type="text" maxlength="120" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="f-note">Note (facultatif)</label>
+      <textarea id="f-note" maxlength="500" placeholder="Documents à apporter, nom du contact…"></textarea>
+    </div>
+    <div class="field">
+      <label for="f-remind">Rappel</label>
+      <select id="f-remind">
+        <option value="0">À l'heure du rendez-vous</option>
+        <option value="15">15 minutes avant</option>
+        <option value="60" selected>1 heure avant</option>
+        <option value="1440">La veille</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="chk" for="f-ring"><input id="f-ring" type="checkbox" checked> Faire sonner au moment du rappel</label>
+    </div>
+    <p class="err" id="f-err" role="alert"></p>
+    <div class="actions">
+      <button type="submit" class="btn primary" id="f-submit">Ajouter</button>
+      <button type="button" class="btn" id="f-cancel" hidden>Annuler</button>
+    </div>
+  </form>
+
+  <section id="list" aria-live="polite"></section>
+</main>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  var LS_KEY = 'rdv-v1';
+
+  var items = [];
+  var mode = 'pending';   // pending | cloud | local
+  var loaded = false;
+  var col = null;
+    var downloads = true;
+  var editingId = null;
+  var confirmId = null;
+  var confirmTimer = null;
+  var toastTimer = null;
+  var statusNote = '';
+
+  /* ---------- Outils ---------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function startOf(it) {
+    var d = it.date.split('-').map(Number), t = it.time.split(':').map(Number);
+    return new Date(d[0], d[1] - 1, d[2], t[0], t[1]);
+  }
+  function remindLabel(r) { r = Number(r) || 0; return r === 0 ? "à l'heure" : r === 15 ? '15 min avant' : r === 60 ? '1 h avant' : r === 1440 ? 'la veille' : r + ' min avant'; }
+  function fmtTime(t) { var p = t.split(':'); return p[0] + ' h ' + p[1]; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function dayDiff(dateStr, now) {
+    var d = dateStr.split('-').map(Number);
+    var a = new Date(d[0], d[1] - 1, d[2]);
+    var b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((a - b) / 86400000);
+  }
+  function dayLabel(dateStr, now) {
+    var diff = dayDiff(dateStr, now);
+    var d = dateStr.split('-').map(Number);
+    var dt = new Date(d[0], d[1] - 1, d[2]);
+    var opts = { weekday: 'long', day: 'numeric', month: 'long' };
+    if (dt.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+    var long = cap(new Intl.DateTimeFormat('fr-FR', opts).format(dt));
+    if (diff === 0) return "Aujourd'hui";
+    if (diff === 1) return 'Demain · ' + long;
+    return long;
+  }
+  function countdown(it, now) {
+    var ms = startOf(it) - now;
+    var mins = Math.round(ms / 60000);
+    if (mins <= 0) return 'En ce moment';
+    if (mins < 60) return 'Dans ' + mins + ' min';
+    var h = Math.floor(mins / 60), m = mins % 60;
+    if (mins < 6 * 60) return 'Dans ' + h + ' h' + (m ? ' ' + pad(m) : '');
+    var diff = dayDiff(it.date, now);
+    if (diff === 0) return "Aujourd'hui à " + fmtTime(it.time);
+    if (diff === 1) return 'Demain à ' + fmtTime(it.time);
+    return 'Dans ' + diff + ' jours';
+  }
+  function showToast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 3500);
+  }
+  function newId() { return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function valid(it) {
+    return it && typeof it.title === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(it.date || '') && /^\d{2}:\d{2}$/.test(it.time || '');
+  }
+
+  /* ---------- Stockage ---------- */
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter(valid) : [];
+    } catch (e) { return []; }
+  }
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(items)); } catch (e) {}
+  }
+  async function persist(it) {
+    if (mode === 'cloud') {
+      try { await col.doc(it.id).set(it); return true; }
+      catch (e) { showToast("Enregistrement impossible. Réessayez dans un instant."); return false; }
+    }
+    var i = items.findIndex(function (x) { return x.id === it.id; });
+    if (i >= 0) items[i] = it; else items.push(it);
+    saveLocal(); render();
+    return true;
+  }
+  async function removeItem(id) {
+    if (mode === 'cloud') {
+      try { await col.doc(id).delete(); return true; }
+      catch (e) { showToast("Suppression impossible. Réessayez dans un instant."); return false; }
+    }
+    items = items.filter(function (x) { return x.id !== id; });
+    saveLocal(); render();
+    return true;
+  }
+  function goLocal(note) {
+    mode = 'local'; statusNote = note || '';
+    items = loadLocal(); loaded = true;
+    setStatus(); render();
+  }
+  function setStatus() {
+    var s = $('status');
+    if (!loaded) s.textContent = 'Chargement de vos rendez-vous…';
+    else if (mode === 'cloud') s.textContent = 'Enregistré sur votre compte, privé, visible de vous seul.' + statusNote;
+    else s.textContent = 'Enregistré sur cet appareil uniquement.' + statusNote;
+  }
+  function init() { goLocal(''); }
+
+  /* ---------- Calendrier (.ics) ---------- */
+  function icsEsc(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+  function icsDate(d) {
+    return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+  }
+  function buildIcs(it) {
+    var s = startOf(it), e = new Date(s.getTime() + 60 * 60000);
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mes Rendez-vous//FR', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      'UID:' + it.id + '@mes-rendez-vous', 'DTSTAMP:' + stamp,
+      'DTSTART:' + icsDate(s), 'DTEND:' + icsDate(e), 'SUMMARY:' + icsEsc(it.title)];
+    if (it.place) L.push('LOCATION:' + icsEsc(it.place));
+    if (it.note) L.push('DESCRIPTION:' + icsEsc(it.note));
+    if (it.ring !== false) {
+      L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Rappel', 'TRIGGER:-PT' + Number(it.remind) + 'M', 'END:VALARM');
+    }
+    L.push('END:VEVENT', 'END:VCALENDAR');
+    return L.join('\r\n') + '\r\n';
+  }
+  function exportIcs(it) {
+    var slug = it.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'rendez-vous';
+    var blob = new Blob([buildIcs(it)], { type: 'text/calendar' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = 'rdv-' + slug + '.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    showToast("Fichier prêt : ouvrez-le pour l'ajouter à votre calendrier.");
+  }
+
+  /* ---------- Affichage ---------- */
+  function renderNext(now) {
+    var box = $('next');
+    var upcoming = items.filter(function (x) { return !x.done && startOf(x) >= now; })
+      .sort(function (a, b) { return startOf(a) - startOf(b); });
+    box.replaceChildren();
+    if (!loaded) { box.className = 'next empty'; box.appendChild(el('div', 'kicker', 'Prochain rendez-vous')); box.appendChild(el('div', 'when', 'Chargement…')); return; }
+    if (!upcoming.length) {
+      box.className = 'next empty';
+      box.appendChild(el('div', 'kicker', 'Prochain rendez-vous'));
+      box.appendChild(el('div', 'when', 'Rien de prévu'));
+      box.appendChild(el('div', 'where', 'Ajoutez votre premier rendez-vous avec le formulaire ci-dessous.'));
+      return;
+    }
+    var it = upcoming[0];
+    box.className = 'next';
+    box.appendChild(el('div', 'kicker', 'Prochain rendez-vous'));
+    box.appendChild(el('div', 'when', countdown(it, now)));
+    box.appendChild(el('div', 'what', it.title));
+    var w = fmtTime(it.time) + (dayDiff(it.date, now) === 0 ? '' : ' · ' + dayLabel(it.date, now)) + (it.place ? ' · ' + it.place : '');
+    box.appendChild(el('div', 'where', w));
+  }
+
+  function makeRow(it, now, late) {
+    var row = el('article', 'item' + (it.done ? ' done' : '') + (late ? ' late' : ''));
+    var d = it.date.split('-').map(Number);
+    var date = el('div', 'date');
+    date.appendChild(el('span', 'd', String(d[2])));
+    date.appendChild(el('span', 'm', MONTHS[d[1] - 1]));
+    row.appendChild(date);
+
+    var info = el('div', 'info');
+    var h = el('h3', '', it.title);
+    var ms = startOf(it) - now;
+    var rem = Number(it.remind) || 0;
+    if (!it.done && ms >= 0 && ms <= Math.max(rem, 60) * 60000) h.appendChild(el('span', 'badge', 'Bientôt'));
+    if (late && !it.done) h.appendChild(el('span', 'badge late', 'Passé'));
+    info.appendChild(h);
+    info.appendChild(el('div', 'meta', fmtTime(it.time) + (it.place ? ' · ' + it.place : '') + (it.ring === false ? '' : ' · sonnerie ' + remindLabel(it.remind))));
+    if (it.note) info.appendChild(el('div', 'note', it.note));
+    row.appendChild(info);
+
+    var tools = el('div', 'tools');
+    var bDone = el('button', 'btn', it.done ? 'Rétablir' : 'Fait');
+    bDone.type = 'button';
+    bDone.addEventListener('click', function () { persist(Object.assign({}, it, { done: !it.done })); });
+    tools.appendChild(bDone);
+    var bEdit = el('button', 'btn', 'Modifier');
+    bEdit.type = 'button';
+    bEdit.addEventListener('click', function () { startEdit(it); });
+    tools.appendChild(bEdit);
+    if (downloads && !it.done) {
+      var bIcs = el('button', 'btn', 'Ajouter au calendrier');
+      bIcs.type = 'button';
+      bIcs.addEventListener('click', function () { exportIcs(it); });
+      tools.appendChild(bIcs);
+    }
+    var asking = confirmId === it.id;
+    var bDel = el('button', 'btn danger' + (asking ? ' confirm' : ''), asking ? 'Confirmer la suppression' : 'Supprimer');
+    bDel.type = 'button';
+    bDel.addEventListener('click', function () {
+      if (confirmId === it.id) { confirmId = null; clearTimeout(confirmTimer); removeItem(it.id); return; }
+      confirmId = it.id; render();
+      clearTimeout(confirmTimer);
+      confirmTimer = setTimeout(function () { confirmId = null; render(); }, 4000);
+    });
+    tools.appendChild(bDel);
+    row.appendChild(tools);
+    return row;
+  }
+
+  function makeGroup(title, rows, cls) {
+    var g = el('section', 'group' + (cls ? ' ' + cls : ''));
+    g.appendChild(el('h2', 'group-title', title));
+    rows.forEach(function (r) { g.appendChild(r); });
+    return g;
+  }
+
+  function renderList(now) {
+    var list = $('list');
+    list.replaceChildren();
+    if (!loaded) return;
+    var sorted = items.slice().sort(function (a, b) { return startOf(a) - startOf(b); });
+    var active = sorted.filter(function (x) { return !x.done; });
+    var done = sorted.filter(function (x) { return x.done; }).reverse();
+    var late = active.filter(function (x) { return startOf(x) < now; });
+    var future = active.filter(function (x) { return startOf(x) >= now; });
+
+    var frag = el('div', '');
+    frag.style.display = 'flex'; frag.style.flexDirection = 'column'; frag.style.gap = '22px';
+
+    if (late.length) {
+      frag.appendChild(makeGroup('Passés, à marquer comme faits', late.map(function (x) { return makeRow(x, now, true); }), 'late'));
+    }
+    var byDay = {}, order = [];
+    future.forEach(function (x) {
+      if (!byDay[x.date]) { byDay[x.date] = []; order.push(x.date); }
+      byDay[x.date].push(x);
+    });
+    order.forEach(function (day) {
+      frag.appendChild(makeGroup(dayLabel(day, now), byDay[day].map(function (x) { return makeRow(x, now, false); })));
+    });
+    if (!late.length && !order.length) {
+      var es = el('div', 'empty-state');
+      es.appendChild(el('strong', '', 'Aucun rendez-vous pour le moment'));
+      es.appendChild(el('span', '', 'Vos rendez-vous à venir apparaîtront ici, classés par jour.'));
+      frag.appendChild(es);
+    }
+    if (done.length) {
+      var det = el('details', 'done-box');
+      det.appendChild(el('summary', '', 'Terminés (' + done.length + ')'));
+      var g = el('div', 'group');
+      done.forEach(function (x) { g.appendChild(makeRow(x, now, false)); });
+      det.appendChild(g);
+      frag.appendChild(det);
+    }
+    list.appendChild(frag);
+  }
+
+  function render() {
+    var open = document.querySelector('details.done-box');
+    var wasOpen = open && open.open;
+    var now = new Date();
+    $('today').textContent = cap(new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now));
+    renderNext(now);
+    renderList(now);
+    if (wasOpen) { var n = document.querySelector('details.done-box'); if (n) n.open = true; }
+  }
+
+  /* ---------- Formulaire ---------- */
+  function resetForm() {
+    editingId = null;
+    $('f-title').value = ''; $('f-place').value = ''; $('f-note').value = '';
+    $('f-date').value = todayStr(); $('f-time').value = '09:00'; $('f-remind').value = '60'; $('f-ring').checked = true;
+    $('f-err').textContent = '';
+    $('formTitle').textContent = 'Nouveau rendez-vous';
+    $('f-submit').textContent = 'Ajouter';
+    $('f-cancel').hidden = true;
+  }
+  function startEdit(it) {
+    editingId = it.id;
+    $('f-title').value = it.title; $('f-place').value = it.place || ''; $('f-note').value = it.note || '';
+    $('f-date').value = it.date; $('f-time').value = it.time; $('f-remind').value = String(it.remind || 0); $('f-ring').checked = it.ring !== false;
+    $('f-err').textContent = '';
+    $('formTitle').textContent = 'Modifier le rendez-vous';
+    $('f-submit').textContent = 'Enregistrer';
+    $('f-cancel').hidden = false;
+    $('rdvForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('f-title').focus();
+  }
+  $('f-cancel').addEventListener('click', resetForm);
+  $('rdvForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault();
+    var title = $('f-title').value.trim();
+    var date = $('f-date').value, time = $('f-time').value;
+    var err = $('f-err');
+    if (!title) { err.textContent = 'Indiquez ce qu\'est ce rendez-vous.'; $('f-title').focus(); return; }
+    if (!date) { err.textContent = 'Choisissez une date.'; $('f-date').focus(); return; }
+    if (!time) { err.textContent = 'Choisissez une heure.'; $('f-time').focus(); return; }
+    err.textContent = '';
+    var prev = editingId ? items.find(function (x) { return x.id === editingId; }) : null;
+    var it = {
+      id: editingId || newId(), title: title, date: date, time: time,
+      place: $('f-place').value.trim(), note: $('f-note').value.trim(),
+      remind: Number($('f-remind').value) || 0,
+      ring: $('f-ring').checked,
+      done: prev ? !!prev.done : false,
+      created: prev && prev.created ? prev.created : new Date().toISOString()
+    };
+    markPast(it);
+    var btn = $('f-submit');
+    btn.disabled = true;
+    var ok = await persist(it);
+    btn.disabled = false;
+    if (ok) { showToast(prev ? 'Rendez-vous modifié.' : 'Rendez-vous ajouté.'); resetForm(); }
+  });
+
+
+  /* ---------- Sonnerie ---------- */
+  var RING_KEY = 'rdv-ring-v1';
+  var ringState = {};
+  try { ringState = JSON.parse(localStorage.getItem(RING_KEY) || '{}') || {}; } catch (e) { ringState = {}; }
+  function saveRing() { try { localStorage.setItem(RING_KEY, JSON.stringify(ringState)); } catch (e) {} }
+  var audioCtx = null, soundOn = false, ringing = null, ringTimer = null, ringSince = 0, wakeLock = null, overlay = null;
+  try { soundOn = localStorage.getItem('rdv-sound') === '1'; } catch (e) {}
+
+  function unlock() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return true;
+    } catch (e) { return false; }
+  }
+  function beep() {
+    if (audioCtx && audioCtx.state !== 'closed') {
+      try {
+        var t = audioCtx.currentTime;
+        [0, 0.25, 0.5].forEach(function (d) {
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'square'; o.frequency.value = 988;
+          g.gain.setValueAtTime(0.0001, t + d);
+          g.gain.exponentialRampToValueAtTime(0.25, t + d + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.18);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(t + d); o.stop(t + d + 0.2);
+        });
+      } catch (e) {}
+    }
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  }
+  async function requestWake() {
+    try {
+      if (soundOn && navigator.wakeLock && document.visibilityState === 'visible' && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', function () { wakeLock = null; });
+      }
+    } catch (e) { wakeLock = null; }
+  }
+  function releaseWake() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+  function updateSoundUi() {
+    var ready = soundOn && audioCtx && audioCtx.state === 'running';
+    var b = $('soundBtn');
+    b.textContent = soundOn ? 'Sonnerie activée' : 'Activer la sonnerie';
+    b.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    b.classList.toggle('on', soundOn);
+    $('soundInfo').textContent = !soundOn
+      ? "Activez la sonnerie pour être alerté par un son. Elle sonne seulement si cette page reste ouverte et si l'écran reste allumé."
+      : ready
+        ? "Sonnerie prête. Gardez cette page ouverte et montez le volume du téléphone."
+        : "Touchez l'écran une fois pour réveiller le son.";
+  }
+  $('soundBtn').addEventListener('click', function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem('rdv-sound', soundOn ? '1' : '0'); } catch (e) {}
+    if (soundOn) { if (!unlock()) showToast("Le son n'est pas disponible sur cet appareil."); beep(); requestWake(); }
+    else releaseWake();
+    updateSoundUi();
+  });
+  $('testBtn').addEventListener('click', function () {
+    if (!unlock()) { showToast("Le son n'est pas disponible sur cet appareil."); return; }
+    beep(); setTimeout(updateSoundUi, 300);
+  });
+  document.addEventListener('pointerdown', function () {
+    if (soundOn && (!audioCtx || audioCtx.state !== 'running')) { unlock(); setTimeout(updateSoundUi, 200); }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') { requestWake(); checkDue(); }
+  });
+
+  function ringAt(it) { return startOf(it).getTime() - (Number(it.remind) || 0) * 60000; }
+  function markPast(it) { var at = ringAt(it); if (at <= Date.now()) { ringState[it.id] = { ack: at }; saveRing(); } }
+
+  function buildOverlay() {
+    overlay = el('div', 'alarm'); overlay.hidden = true;
+    overlay.setAttribute('role', 'alertdialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-labelledby', 'al-title');
+    var card = el('div', 'card ring');
+    card.appendChild(el('div', 'kicker', 'Rendez-vous'));
+    var t = el('div', 'big'); t.id = 'al-title'; card.appendChild(t);
+    card.appendChild(el('div', 'when')); card.appendChild(el('div', 'where'));
+    var btns = el('div', 'btns');
+    var stop = el('button', 'btn', 'Arrêter'); stop.type = 'button'; stop.addEventListener('click', function () { stopRing(false); });
+    var snz = el('button', 'btn ghost', 'Rappeler dans 5 minutes'); snz.type = 'button'; snz.addEventListener('click', function () { stopRing(true); });
+    btns.appendChild(stop); btns.appendChild(snz); card.appendChild(btns);
+    overlay.appendChild(card); document.body.appendChild(overlay);
+  }
+  function startRing(it, at) {
+    if (!overlay) buildOverlay();
+    ringing = { id: it.id, at: at };
+    var now = new Date();
+    overlay.querySelector('.big').textContent = it.title;
+    var diff = startOf(it) - now, mins = Math.round(diff / 60000);
+    overlay.querySelector('.when').textContent = (mins > 1 ? 'Dans ' + mins + ' min, à ' : mins < -1 ? 'Depuis ' + (-mins) + ' min, prévu à ' : 'Maintenant, à ') + fmtTime(it.time);
+    overlay.querySelector('.where').textContent = it.place || '';
+    overlay.hidden = false;
+    ringSince = Date.now();
+    beep();
+    clearInterval(ringTimer);
+    ringTimer = setInterval(function () {
+      if (Date.now() - ringSince > 180000) stopRing(false); else beep();
+    }, 1500);
+  }
+  function stopRing(snooze) {
+    if (!ringing) return;
+    ringState[ringing.id] = snooze ? { ack: ringing.at, until: Date.now() + 300000 } : { ack: ringing.at };
+    saveRing();
+    clearInterval(ringTimer); ringTimer = null; ringing = null;
+    if (overlay) overlay.hidden = true;
+  }
+  function checkDue() {
+    if (ringing || !loaded) return;
+    var n = Date.now(), pick = null;
+    items.forEach(function (it) {
+      if (it.done || it.ring === false) return;
+      var start = startOf(it).getTime(), at = ringAt(it), st = ringState[it.id] || {};
+      if (n > start + 3600000) return;
+      var due = (st.ack !== at && n >= at) || (st.ack === at && st.until && n >= st.until);
+      if (due && (!pick || at < pick.at)) pick = { it: it, at: at };
+    });
+    if (pick) startRing(pick.it, pick.at);
+  }
+  updateSoundUi();
+  if (soundOn) requestWake();
+  setInterval(checkDue, 5000);
+
+  resetForm();
+  render();
+  init();
+  setInterval(render, 30000);
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>
